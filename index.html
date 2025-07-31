@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media Downloader - Select Quality</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Style for the custom dropdown arrow */
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007AFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: .65em auto;
+            padding-right: 2.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl mx-auto bg-white rounded-xl shadow-lg p-8 md:p-12">
+        
+        <!-- Header Section -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Media Downloader</h1>
+            <p class="text-gray-500 mt-2">Paste a link to fetch download options.</p>
+        </div>
+
+        <!-- Input and Button -->
+        <div class="flex flex-col sm:flex-row gap-4">
+            <input type="text" id="urlInput" placeholder="https://..." class="flex-grow w-full px-4 py-3 text-lg text-gray-700 bg-gray-50 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+            <button id="fetchBtn" class="w-full sm:w-auto bg-blue-600 text-white font-semibold py-3 px-8 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-transform transform hover:scale-105 disabled:bg-gray-400">
+                Fetch Qualities
+            </button>
+        </div>
+
+        <!-- Status Area -->
+        <div id="statusArea" class="mt-8 text-center" style="display: none;">
+            <div class="flex justify-center items-center flex-col">
+                <div id="loader" class="loader"></div>
+                <p id="statusText" class="mt-4 text-gray-600 font-medium"></p>
+                <p id="errorText" class="mt-2 text-red-500 font-medium"></p>
+            </div>
+        </div>
+
+        
+        <div id="resultsArea" class="mt-8" style="display: none;">
+            <h2 id="videoTitle" class="text-xl font-bold text-gray-800 mb-4 text-center"></h2>
+            <div id="downloadContainer" class="flex flex-col sm:flex-row gap-4">
+                <select id="qualitySelector" class="flex-grow w-full px-4 py-3 text-lg text-gray-700 bg-gray-50 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <!-- Quality options will be inserted here -->
+                </select>
+                <button id="downloadSelectedBtn" class="w-full sm:w-auto bg-green-600 text-white font-semibold py-3 px-8 rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-transform transform hover:scale-105">
+                    Download
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const fetchBtn = document.getElementById('fetchBtn');
+            const urlInput = document.getElementById('urlInput');
+            const statusArea = document.getElementById('statusArea');
+            const loader = document.getElementById('loader');
+            const statusText = document.getElementById('statusText');
+            const errorText = document.getElementById('errorText');
+            const resultsArea = document.getElementById('resultsArea');
+            const videoTitle = document.getElementById('videoTitle');
+            const qualitySelector = document.getElementById('qualitySelector');
+            const downloadSelectedBtn = document.getElementById('downloadSelectedBtn');
+
+            const API_BASE_URL = 'http://localhost:4000';
+            let currentTitle = '';
+
+            fetchBtn.addEventListener('click', async () => {
+                const url = urlInput.value.trim();
+                if (!url) {
+                    alert('Please paste a URL first.');
+                    return;
+                }
+
+                fetchBtn.disabled = true;
+                resultsArea.style.display = 'none';
+                qualitySelector.innerHTML = '';
+                statusArea.style.display = 'block';
+                loader.style.display = 'block';
+                statusText.textContent = 'Fetching available formats...';
+                errorText.textContent = '';
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/get-info?url=${encodeURIComponent(url)}`);
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({ error: 'Could not retrieve video details.' }));
+                        throw new Error(errorData.error);
+                    }
+                    const data = await response.json();
+                    
+                    currentTitle = data.title;
+                    statusArea.style.display = 'none';
+                    resultsArea.style.display = 'block';
+                    videoTitle.textContent = currentTitle;
+
+                    populateQualitySelector(data.formats);
+
+                } catch (error) {
+                    console.error('Fetch failed:', error);
+                    loader.style.display = 'none';
+                    statusText.textContent = 'Failed to get video info.';
+                    errorText.textContent = `Error: ${error.message}`;
+                } finally {
+                    fetchBtn.disabled = false;
+                }
+            });
+
+            function populateQualitySelector(formats) {
+               
+                qualitySelector.innerHTML = '';
+                
+              
+                const availableHeights = new Set();
+                let hasAudio = false;
+
+                formats.forEach(f => {
+                    if (f.vcodec !== 'none' && f.height) {
+                        availableHeights.add(f.height);
+                    }
+                    if (f.acodec !== 'none') {
+                        hasAudio = true;
+                    }
+                });
+
+                // Sort heights from highest to lowest
+                const sortedHeights = Array.from(availableHeights).sort((a, b) => b - a);
+
+              
+                
+                sortedHeights.forEach(height => {
+                    const option = document.createElement('option');
+                    
+                    option.value = `bestvideo[height=${height}][ext=mp4]+bestaudio[ext=m4a]/best[height=${height}][ext=mp4]/bestvideo[height=${height}]+bestaudio/best[height=${height}]`;
+                    option.textContent = `🎬 Video ${height}p`;
+                    qualitySelector.appendChild(option);
+                });
+
+                // Add best audio-only option
+                if (hasAudio) {
+                    const option = document.createElement('option');
+                    option.value = 'bestaudio[ext=m4a]/bestaudio';
+                    option.textContent = `🎵 Audio Only`;
+                    qualitySelector.appendChild(option);
+                }
+                
+                // Fallback if no specific formats were found
+                if(qualitySelector.options.length === 0){
+                    const option = document.createElement('option');
+                    option.value = 'best';
+                    option.textContent = 'Default Quality';
+                    qualitySelector.appendChild(option);
+                }
+            }
+
+            downloadSelectedBtn.addEventListener('click', () => {
+                const selectedFormatId = qualitySelector.value;
+                if (!selectedFormatId) {
+                    alert('Please select a quality first.');
+                    return;
+                }
+                
+                statusArea.style.display = 'block';
+                loader.style.display = 'none';
+                statusText.textContent = `Your download is starting...`;
+                errorText.textContent = '';
+
+                const downloadUrl = `${API_BASE_URL}/download?url=${encodeURIComponent(urlInput.value)}&format=${encodeURIComponent(selectedFormatId)}&title=${encodeURIComponent(currentTitle)}`;
+                window.location.href = downloadUrl;
+            });
+        });
+    </script>
+</body>
+</html>
